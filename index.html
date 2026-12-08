@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rimjact's Ballistic Calculator | Arma 3</title>
+<style>
+  :root {
+    --bg: #12160f;
+    --bg-2: #1b2216;
+    --panel: #232b1c;
+    --line: #3d4a2e;
+    --text: #e6edd6;
+    --muted: #a3b18a;
+    --amber: #f0b429;
+    --amber-dim: #c4922a;
+    --ok: #8fce6a;
+    --bad: #e07a5f;
+    --high: #7eb6d9;
+    --low: #e6c07b;
+    --shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    color: var(--text);
+    font: 15px/1.45 "Segoe UI", "Bahnschrift", sans-serif;
+    background:
+      radial-gradient(1200px 500px at 10% -10%, rgba(240, 180, 41, 0.08), transparent 50%),
+      linear-gradient(180deg, #161b12 0%, var(--bg) 40%);
+  }
+
+  header {
+    padding: 22px 28px 8px;
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: 0.02em;
+  }
+  header p { margin: 4px 0 0; color: var(--muted); max-width: 760px; }
+
+  main {
+    padding: 12px 28px 40px;
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 980px) {
+    main { grid-template-columns: 1fr; padding: 12px 14px 32px; }
+    header { padding: 18px 14px 8px; }
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: var(--shadow);
+  }
+  .panel + .panel { margin-top: 12px; }
+  .panel h2 {
+    margin: 0 0 10px;
+    font-size: 13px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--amber);
+    font-weight: 650;
+  }
+
+  .vehicles { display: grid; gap: 6px; }
+  .vehicles button {
+    text-align: left;
+    background: var(--bg-2);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    cursor: pointer;
+    font: inherit;
+  }
+  .vehicles button small { display: block; color: var(--muted); font-size: 12px; }
+  .vehicles button.active {
+    border-color: var(--amber);
+    background: #2c3318;
+    box-shadow: inset 3px 0 0 var(--amber);
+  }
+
+  label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+  .grid-3, .grid-2 { display: grid; gap: 8px; }
+  .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .grid-2 { grid-template-columns: 1fr 1fr; }
+  input[type="number"], input[type="text"] {
+    width: 100%;
+    background: #12180f;
+    color: var(--amber);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 8px 8px;
+    font: 14px/1.2 Consolas, "Cascadia Mono", monospace;
+  }
+  input:focus { outline: 2px solid rgba(240, 180, 41, 0.35); border-color: var(--amber-dim); }
+
+  .row-actions, .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  button.ghost, button.solid {
+    font: inherit;
+    border-radius: 7px;
+    padding: 7px 10px;
+    cursor: pointer;
+  }
+  button.ghost {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--line);
+  }
+  button.solid {
+    background: var(--amber);
+    color: #1a1404;
+    border: 1px solid var(--amber);
+    font-weight: 650;
+  }
+  button.ghost.active { border-color: var(--amber); color: var(--amber); }
+  button.tiny { padding: 4px 8px; font-size: 12px; }
+
+  .target {
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+    margin-top: 10px;
+  }
+  .target-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .target-head strong { font-weight: 650; }
+
+  .meta { color: var(--muted); font-size: 13px; }
+  .meta b { color: var(--text); font-weight: 600; }
+
+  .results-wrap { overflow: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    min-width: 860px;
+  }
+  th {
+    text-align: left;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 8px 8px;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  td {
+    padding: 8px;
+    border-bottom: 1px solid rgba(61, 74, 46, 0.7);
+    vertical-align: top;
+    font-variant-numeric: tabular-nums;
+  }
+  tr.solution { cursor: pointer; }
+  tr.solution:hover, tr.solution.selected { background: rgba(240, 180, 41, 0.08); }
+  .num { font-family: Consolas, "Cascadia Mono", monospace; color: var(--amber); font-size: 14px; }
+  .tag {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 12px;
+    border: 1px solid var(--line);
+  }
+  .tag.high { color: var(--high); border-color: #3e6278; }
+  .tag.low { color: var(--low); border-color: #6d5a32; }
+  .ok { color: var(--ok); }
+  .bad { color: var(--bad); }
+  .empty { color: var(--muted); padding: 18px 4px; }
+
+  .plot-layout {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    gap: 12px;
+    align-items: center;
+  }
+  @media (max-width: 720px) { .plot-layout { grid-template-columns: 1fr; } }
+  canvas {
+    width: 100%;
+    height: 180px;
+    background: #10150d;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+  }
+  .readout { font-family: Consolas, "Cascadia Mono", monospace; }
+  .readout div { margin: 4px 0; }
+  .readout span { color: var(--muted); }
+
+  footer {
+    padding: 0 28px 28px;
+    color: var(--muted);
+    font-size: 12.5px;
+    max-width: 1100px;
+  }
+  footer p { margin: 0 0 6px; }
+  @media (max-width: 980px) { footer { padding: 0 14px 24px; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Rimjact's Ballistic Calculator | Arma 3</h1>
+    <p>Ванильные 2S9 Sochor, M4 Scorcher, M5 Sandstorm, Zamak MRL и миномёт Mk6. Азимут и угол ствола для высокого и прямого выстрела, несколько целей с одной позиции.</p>
+  </div>
+</header>
+<main>
+  <section>
+    <div class="panel">
+      <h2>Орудие</h2>
+      <div class="vehicles" id="vehicles"></div>
+      <p class="meta" id="vehicle-note" style="margin-top:10px"></p>
+    </div>
+    <div class="panel">
+      <h2>Позиция орудия</h2>
+      <div class="grid-3">
+        <div><label for="gx">X, м (восток)</label><input id="gx" type="number" step="0.1" value="15000"></div>
+        <div><label for="gy">Y, м (север)</label><input id="gy" type="number" step="0.1" value="15000"></div>
+        <div><label for="gz">Высота ASL, м</label><input id="gz" type="number" step="0.1" value="0"></div>
+      </div>
+      <div style="margin-top:8px">
+        <label for="gp">Наклон корпуса в сторону цели, °</label>
+        <input id="gp" type="number" step="0.01" value="0">
+        <p class="meta" style="margin:6px 0 0">Плюс — нос задран вверх по направлению стрельбы. Угол в таблице — значение прицела: угол к горизонту минус этот наклон. Так считается и высокий, и прямой выстрел.</p>
+      </div>
+      <div class="row-actions">
+        <button class="ghost tiny" id="sample" type="button">Пример: три цели</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Цели</h2>
+      <div id="targets"></div>
+      <div class="row-actions">
+        <button class="solid" id="add-target" type="button">Добавить цель</button>
+      </div>
+    </div>
+  </section>
+  <section>
+    <div class="panel">
+      <h2>Решения</h2>
+      <div class="filters" id="filters">
+        <button class="ghost active" type="button" data-arc="both">Оба угла</button>
+        <button class="ghost" type="button" data-arc="high">Высокий</button>
+        <button class="ghost" type="button" data-arc="low">Прямой</button>
+        <button class="ghost active" type="button" data-reach="reachable">Только досягаемые</button>
+      </div>
+      <div class="results-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Цель</th>
+              <th>Заряд</th>
+              <th>Траектория</th>
+              <th>Азимут</th>
+              <th>Угол в прицеле</th>
+              <th>Полёт</th>
+              <th>Шаг 0,01°</th>
+            </tr>
+          </thead>
+          <tbody id="results"></tbody>
+        </table>
+      </div>
+      <p class="meta" id="geometry"></p>
+      <p class="empty" id="empty" hidden>Нет решений для текущих координат и фильтра.</p>
+    </div>
+    <div class="panel">
+      <h2>Траектория выбранной строки</h2>
+      <div class="plot-layout">
+        <div class="readout" id="readout"><div>Выберите строку в таблице.</div></div>
+        <canvas id="plot" width="640" height="220"></canvas>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>
+  <p>Модель ванили без модов: у снарядов с artilleryLock сопротивление воздуха обнуляется, ветер на них не действует. Ускорение свободного падения 9,80665 м/с². Угол — точное решение вакуумной баллистики, ошибка формулы меньше метра. На полном заряде гаубицы шаг ствола 0,01° у края досягаемости сдвигает точку падения примерно на 20 м, поэтому в таблице есть промах ближайшего сотого градуса.</p>
+  <p>Азимут: 0° — север, по часовой стрелке, как компас и арткомпьютер. Угол в прицеле — возвышение ствола относительно корпуса (Page Up / Page Down, с Shift мельче). Наклон корпуса положительный, если в сторону цели нос выше горизонта: прицел = угол к горизонту − наклон. Заряд переключается режимом огня (по умолчанию F): первый режим — самый слабый. Координаты — мировые X/Y в метрах и высота над уровнем моря. Точку вводите у орудия: центр машины и срез ствола расходятся на несколько метров.</p>
+  <p>2S9 и M4 стреляют одним 155 мм орудием (810 м/с × 0,19 / 0,30 / 0,48 / 0,80 / 1,00), ствол от −5° до 80°. Mk6: 200 м/с × 0,35 / 0,70 / 1,00, ствол 0°…88°. M5 и Zamak: одни 230 мм ракеты, 850 м/с × 16 зарядов от 0,135 до 0,960, пакет 0°…66°. Разброс самого выстрела задаёт игра и в прицел не входит.</p>
+</footer>
+<script>
+const G = 9.80665;
+
+const MLRS_CHARGES = [0.135, 0.153, 0.175, 0.200, 0.228, 0.261, 0.300, 0.341, 0.388, 0.440, 0.495, 0.560, 0.639, 0.740, 0.842, 0.960];
+
+function charge(index, name, k) {
+  return { index, name, k };
+}
+
+const HOWITZER_CHARGES = [
+  charge(0, "Close", 0.19),
+  charge(1, "Medium", 0.30),
+  charge(2, "Far", 0.48),
+  charge(3, "Further", 0.80),
+  charge(4, "Extreme", 1)
+];
+
+const MORTAR_CHARGES = [
+  charge(0, "Close", 0.35),
+  charge(1, "Medium", 0.70),
+  charge(2, "Far", 1)
+];
+
+const VEHICLES = [
+  {
+    id: "sochor",
+    name: "2S9 Sochor",
+    detail: "CSAT · 155 мм · те же заряды, что у M4",
+    note: "Ствол −5°…80°. Заряды Close, Medium, Far, Further, Extreme.",
+    initSpeed: 810,
+    minElev: -5,
+    maxElev: 80,
+    charges: HOWITZER_CHARGES
+  },
+  {
+    id: "scorcher",
+    name: "M4 Scorcher",
+    detail: "NATO · 155 мм · общая баллистика с 2S9",
+    note: "Ствол −5°…80°. Заряды Close, Medium, Far, Further, Extreme.",
+    initSpeed: 810,
+    minElev: -5,
+    maxElev: 80,
+    charges: HOWITZER_CHARGES
+  },
+  {
+    id: "sandstorm",
+    name: "M5 Sandstorm MLRS",
+    detail: "NATO · 230 мм · 16 зарядов",
+    note: "Пакет 0°…66°. Заряд 1 — ближайший, заряд 16 — самый дальний. Та же баллистика, что у Zamak MRL.",
+    initSpeed: 850,
+    minElev: 0,
+    maxElev: 66,
+    charges: MLRS_CHARGES.map((k, i) => charge(i, "Заряд " + (i + 1), k))
+  },
+  {
+    id: "zamak",
+    name: "Zamak MRL",
+    detail: "AAF · 230 мм · те же ракеты, что у M5",
+    note: "Пакет 0°…66°. Заряд 1 — ближайший, заряд 16 — самый дальний.",
+    initSpeed: 850,
+    minElev: 0,
+    maxElev: 66,
+    charges: MLRS_CHARGES.map((k, i) => charge(i, "Заряд " + (i + 1), k))
+  },
+  {
+    id: "mk6",
+    name: "Миномёт Mk6",
+    detail: "82 мм · три заряда",
+    note: "Ствол 0°…88°. Заряды Close, Medium, Far.",
+    initSpeed: 200,
+    minElev: 0,
+    maxElev: 88,
+    charges: MORTAR_CHARGES
+  }
+];
+
+const state = loadState();
+
+function loadState() {
+  const blank = {
+    vehicleId: "scorcher",
+    gun: { x: 15000, y: 15000, z: 20, pitch: 0 },
+    targets: [
+      { id: 1, name: "Цель 1", x: 17000, y: 15000, z: 20 }
+    ],
+    arc: "both",
+    reachableOnly: true,
+    nextId: 2,
+    selectedKey: ""
+  };
+  try {
+    const raw = localStorage.getItem("a3-ballistics");
+    if (!raw) return blank;
+    const data = JSON.parse(raw);
+    if (!data || !Array.isArray(data.targets) || !data.gun) return blank;
+    return Object.assign(blank, data);
+  } catch (err) {
+    return blank;
+  }
+}
+
+function saveState() {
+  localStorage.setItem("a3-ballistics", JSON.stringify({
+    vehicleId: state.vehicleId,
+    gun: state.gun,
+    targets: state.targets,
+    arc: state.arc,
+    reachableOnly: state.reachableOnly,
+    nextId: state.nextId,
+    selectedKey: state.selectedKey
+  }));
+}
+
+function hullPitch() {
+  const pitch = Number(state.gun.pitch);
+  return Number.isFinite(pitch) ? pitch : 0;
+}
+
+function vehicle() {
+  return VEHICLES.find((item) => item.id === state.vehicleId) || VEHICLES[1];
+}
+
+function num(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function azimuth(east, north) {
+  let deg = Math.atan2(east, north) * 180 / Math.PI;
+  if (deg < 0) deg += 360;
+  return deg;
+}
+
+function fmt(n, digits) {
+  if (!Number.isFinite(n)) return "—";
+  return n.toFixed(digits);
+}
+
+function fmtAz(deg) {
+  const wrapped = ((deg % 360) + 360) % 360;
+  return fmt(wrapped, 3);
+}
+
+function anglesFor(speed, distance, dy) {
+  if (!(distance > 0) || !(speed > 0)) return [];
+  const a = G * distance * distance / (2 * speed * speed);
+  const disc = distance * distance - 4 * a * (a + dy);
+  if (disc < 0) return [];
+  const root = Math.sqrt(disc);
+  const shots = [distance - root, distance + root].map((sum) => {
+    const slope = sum / (2 * a);
+    const theta = Math.atan(slope) * 180 / Math.PI;
+    const radians = theta * Math.PI / 180;
+    const cosine = Math.cos(radians);
+    if (!(cosine > 0.002)) return null;
+    const tof = distance / (speed * cosine);
+    if (!(tof > 0) || !Number.isFinite(theta)) return null;
+    return { theta, tof };
+  }).filter(Boolean).sort((p, q) => p.theta - q.theta);
+
+  const unique = [];
+  for (const shot of shots) {
+    if (!unique.some((item) => Math.abs(item.theta - shot.theta) < 0.0001)) unique.push(shot);
+  }
+  if (unique.length === 1) unique[0].kind = unique[0].theta >= 45 ? "high" : "low";
+  if (unique.length >= 2) {
+    unique[0].kind = "low";
+    unique[unique.length - 1].kind = "high";
+  }
+  return unique;
+}
+
+function crossRanges(speed, thetaDeg, dy) {
+  const radians = thetaDeg * Math.PI / 180;
+  const vertical = speed * Math.sin(radians);
+  const horizontal = speed * Math.cos(radians);
+  if (!(horizontal > 0.05)) return [];
+  const disc = vertical * vertical - 2 * G * dy;
+  if (disc < 0) return [];
+  const root = Math.sqrt(disc);
+  return [(vertical - root) / G, (vertical + root) / G]
+    .filter((time) => time > 0.02)
+    .map((time) => horizontal * time);
+}
+
+function rangeMiss(speed, thetaDeg, distance, dy) {
+  const hits = crossRanges(speed, thetaDeg, dy);
+  if (!hits.length) return null;
+  let best = hits[0];
+  for (const hit of hits) {
+    if (Math.abs(hit - distance) < Math.abs(best - distance)) best = hit;
+  }
+  return best - distance;
+}
+
+function stepError(speed, sight, pitch, distance, dy) {
+  const coarse = Math.round(sight * 100) / 100;
+  const miss = rangeMiss(speed, coarse + pitch, distance, dy);
+  return { coarse, miss };
+}
+
+function compute() {
+  const gun = state.gun;
+  const piece = vehicle();
+  const pitch = hullPitch();
+  const rows = [];
+  for (const target of state.targets) {
+    const east = target.x - gun.x;
+    const north = target.y - gun.y;
+    const dy = target.z - gun.z;
+    const distance = Math.hypot(east, north);
+    const bearing = azimuth(east, north);
+    for (const item of piece.charges) {
+      const speed = piece.initSpeed * item.k;
+      const solved = anglesFor(speed, distance, dy);
+      for (const shot of solved) {
+        const sight = shot.theta - pitch;
+        const reachable = sight >= piece.minElev - 1e-6 && sight <= piece.maxElev + 1e-6;
+        const step = stepError(speed, sight, pitch, distance, dy);
+        rows.push({
+          key: target.id + ":" + item.index + ":" + shot.kind,
+          target,
+          distance,
+          dy,
+          bearing,
+          charge: item,
+          speed,
+          theta: shot.theta,
+          sight,
+          tof: shot.tof,
+          kind: shot.kind,
+          reachable,
+          coarse: step.coarse,
+          miss: step.miss
+        });
+      }
+    }
+  }
+  return rows;
+}
+
+function visibleRows(rows) {
+  return rows.filter((row) => {
+    if (state.arc !== "both" && row.kind !== state.arc) return false;
+    if (state.reachableOnly && !row.reachable) return false;
+    return true;
+  });
+}
+
+function renderVehicles() {
+  const root = document.getElementById("vehicles");
+  root.innerHTML = "";
+  for (const item of VEHICLES) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = item.id === state.vehicleId ? "active" : "";
+    button.innerHTML = item.name + "<small>" + item.detail + "</small>";
+    button.addEventListener("click", () => {
+      state.vehicleId = item.id;
+      state.selectedKey = "";
+      saveState();
+      render();
+    });
+    root.appendChild(button);
+  }
+  document.getElementById("vehicle-note").textContent = vehicle().note;
+}
+
+function field(label, value, onChange, step) {
+  const wrap = document.createElement("div");
+  const name = document.createElement("label");
+  name.textContent = label;
+  const input = document.createElement("input");
+  input.type = "number";
+  input.step = step || "0.1";
+  input.value = String(value);
+  input.addEventListener("input", () => onChange(num(input.value)));
+  wrap.appendChild(name);
+  wrap.appendChild(input);
+  return wrap;
+}
+
+function renderTargets() {
+  const root = document.getElementById("targets");
+  root.innerHTML = "";
+  state.targets.forEach((target, index) => {
+    const block = document.createElement("div");
+    block.className = "target";
+    const head = document.createElement("div");
+    head.className = "target-head";
+    const title = document.createElement("strong");
+    title.textContent = "Цель " + (index + 1);
+    const name = document.createElement("input");
+    name.type = "text";
+    name.value = target.name;
+    name.style.maxWidth = "140px";
+    name.addEventListener("input", () => {
+      target.name = name.value;
+      saveState();
+      renderResults();
+    });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "ghost tiny";
+    remove.textContent = "Удалить";
+    remove.addEventListener("click", () => removeTarget(target.id));
+    head.appendChild(title);
+    head.appendChild(name);
+    head.appendChild(remove);
+    const grid = document.createElement("div");
+    grid.className = "grid-3";
+    grid.appendChild(field("X", target.x, (value) => { target.x = value; saveState(); renderResults(); }));
+    grid.appendChild(field("Y", target.y, (value) => { target.y = value; saveState(); renderResults(); }));
+    grid.appendChild(field("Высота", target.z, (value) => { target.z = value; saveState(); renderResults(); }));
+    block.appendChild(head);
+    block.appendChild(grid);
+    root.appendChild(block);
+  });
+}
+
+function renderFilters() {
+  document.querySelectorAll("#filters [data-arc]").forEach((button) => {
+    button.classList.toggle("active", button.dataset.arc === state.arc);
+  });
+  const reach = document.querySelector("#filters [data-reach]");
+  reach.classList.toggle("active", state.reachableOnly);
+  reach.textContent = state.reachableOnly ? "Только досягаемые" : "Все углы, включая недосягаемые";
+}
+
+function removeTarget(id) {
+  state.targets = state.targets.filter((item) => item.id !== id);
+  state.selectedKey = "";
+  saveState();
+  // Перерисовка после клика: иначе удаление кнопки внутри таблицы
+  // обрывает обработчик и тело таблицы остаётся пустым.
+  setTimeout(render, 0);
+}
+
+function missText(miss) {
+  if (miss === null || !Number.isFinite(miss)) return "нет пересечения";
+  const sign = miss > 0 ? "+" : "";
+  const within = Math.abs(miss) <= 10;
+  return sign + fmt(miss, 1) + " м" + (within ? "" : "");
+}
+
+function renderResults() {
+  const rows = compute();
+  const shown = visibleRows(rows);
+  const body = document.getElementById("results");
+  const empty = document.getElementById("empty");
+  const geometry = document.getElementById("geometry");
+  body.innerHTML = "";
+  empty.hidden = state.targets.length > 0;
+  geometry.innerHTML = state.targets.map((target) => {
+    const east = target.x - state.gun.x;
+    const north = target.y - state.gun.y;
+    const distance = Math.hypot(east, north);
+    const dy = target.z - state.gun.z;
+    if (distance < 1) {
+      return "<b>" + escapeHtml(target.name || "Цель") + "</b>: цель совпадает с орудием";
+    }
+    return "<b>" + escapeHtml(target.name || "Цель") + "</b>: " +
+      fmt(distance, 1) + " м, азимут " + fmtAz(azimuth(east, north)) + "°, Δh " + fmt(dy, 1) + " м";
+  }).join(" · ");
+  if (!shown.some((row) => row.key === state.selectedKey)) {
+    state.selectedKey = shown.length ? shown[0].key : "";
+  }
+  for (const row of shown) {
+    const tr = document.createElement("tr");
+    tr.className = "solution" + (row.key === state.selectedKey ? " selected" : "");
+    const withinStep = row.miss !== null && Math.abs(row.miss) <= 10;
+    const arcLabel = row.kind === "high" ? "Высокий" : "Прямой";
+    const reach = row.reachable
+      ? "<div class='ok'>ствол достаёт</div>"
+      : "<div class='bad'>вне " + vehicle().minElev + "°…" + vehicle().maxElev + "°</div>";
+    tr.innerHTML =
+      "<td><b>" + escapeHtml(row.target.name || "Цель") + "</b><div class='meta'>" +
+      fmt(row.distance, 1) + " м · Δh " + fmt(row.dy, 1) + " м</div>" +
+      "<button type='button' class='ghost tiny remove-target'>Удалить цель</button></td>" +
+      "<td>" + escapeHtml(row.charge.name) + "<div class='meta'>" + fmt(row.speed, 1) + " м/с</div></td>" +
+      "<td><span class='tag " + row.kind + "'>" + arcLabel + "</span>" + reach + "</td>" +
+      "<td class='num'>" + fmtAz(row.bearing) + "°</td>" +
+      "<td class='num'>" + fmt(row.sight, 3) + "°<div class='meta'>горизонт " + fmt(row.theta, 3) + "°</div></td>" +
+      "<td class='num'>" + fmt(row.tof, 1) + " с</td>" +
+      "<td><span class='num'>" + fmt(row.coarse, 2) + "°</span><div class='" + (withinStep ? "ok" : "bad") + "'>" +
+      missText(row.miss) + "</div></td>";
+    tr.querySelector(".remove-target").addEventListener("click", (event) => {
+      event.stopPropagation();
+      removeTarget(row.target.id);
+    });
+    tr.addEventListener("click", () => {
+      state.selectedKey = row.key;
+      saveState();
+      renderResults();
+    });
+    body.appendChild(tr);
+  }
+  const shownIds = new Set(shown.map((row) => row.target.id));
+  for (const target of state.targets) {
+    if (shownIds.has(target.id)) continue;
+    const east = target.x - state.gun.x;
+    const north = target.y - state.gun.y;
+    const distance = Math.hypot(east, north);
+    const tr = document.createElement("tr");
+    tr.innerHTML =
+      "<td><b>" + escapeHtml(target.name || "Цель") + "</b><div class='meta'>" +
+      (distance < 1 ? "совпадает с орудием" : fmt(distance, 1) + " м · нет решения в этом фильтре") +
+      "</div><button type='button' class='ghost tiny remove-target'>Удалить цель</button></td>" +
+      "<td colspan='6' class='meta'>Строк расчёта нет</td>";
+    tr.querySelector(".remove-target").addEventListener("click", () => removeTarget(target.id));
+    body.appendChild(tr);
+  }
+  const selected = shown.find((row) => row.key === state.selectedKey) || null;
+  draw(selected);
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (ch) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+  }[ch]));
+}
+
+function draw(row) {
+  const canvas = document.getElementById("plot");
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = "#10150d";
+  ctx.fillRect(0, 0, w, h);
+  const readout = document.getElementById("readout");
+  if (!row) {
+    readout.innerHTML = "<div>Выберите строку в таблице.</div>";
+    return;
+  }
+  const within = row.miss !== null && Math.abs(row.miss) <= 10;
+  readout.innerHTML =
+    "<div><span>Цель</span><br>" + escapeHtml(row.target.name || "Цель") + "</div>" +
+    "<div><span>Азимут</span><br><b style='color:#f0b429'>" + fmtAz(row.bearing) + "°</b></div>" +
+    "<div><span>Прицел · " + escapeHtml(row.charge.name) + " · " + (row.kind === "high" ? "высокий" : "прямой") + "</span><br><b style='color:#f0b429'>" + fmt(row.sight, 3) + "°</b></div>" +
+    "<div><span>К горизонту</span><br>" + fmt(row.theta, 3) + "° · наклон " + fmt(hullPitch(), 2) + "°</div>" +
+    "<div><span>Полёт</span><br>" + fmt(row.tof, 1) + " с</div>" +
+    "<div><span>Округление до 0,01°</span><br>" + fmt(row.coarse, 2) + "° → " + missText(row.miss) +
+    (within ? " <span class='ok'>в допуске 10 м</span>" : " <span class='bad'>ставьте три знака</span>") + "</div>";
+
+  const radians = row.theta * Math.PI / 180;
+  const vx = row.speed * Math.cos(radians);
+  const samples = [];
+  const steps = 80;
+  let peak = 0;
+  for (let i = 0; i <= steps; i++) {
+    const t = row.tof * i / steps;
+    const x = vx * t;
+    const z = row.speed * Math.sin(radians) * t - 0.5 * G * t * t;
+    samples.push({ x, z });
+    if (z > peak) peak = z;
+  }
+  const pad = 16;
+  const zMin = Math.min(0, row.dy, ...samples.map((p) => p.z)) - 5;
+  const zMax = Math.max(peak, row.dy, 1);
+  const xMax = Math.max(row.distance, 1);
+  function X(x) { return pad + (w - pad * 2) * (x / xMax); }
+  function Y(z) { return h - pad - (h - pad * 2) * ((z - zMin) / (zMax - zMin)); }
+
+  ctx.strokeStyle = "#3d4a2e";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(X(0), Y(0));
+  ctx.lineTo(X(xMax), Y(0));
+  ctx.stroke();
+
+  ctx.strokeStyle = "#f0b429";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  samples.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(X(p.x), Y(p.z));
+    else ctx.lineTo(X(p.x), Y(p.z));
+  });
+  ctx.stroke();
+
+  ctx.fillStyle = "#8fce6a";
+  ctx.beginPath();
+  ctx.arc(X(0), Y(0), 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#e07a5f";
+  ctx.beginPath();
+  ctx.arc(X(row.distance), Y(row.dy), 4, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function render() {
+  document.getElementById("gx").value = String(state.gun.x);
+  document.getElementById("gy").value = String(state.gun.y);
+  document.getElementById("gz").value = String(state.gun.z);
+  document.getElementById("gp").value = String(hullPitch());
+  renderVehicles();
+  renderTargets();
+  renderFilters();
+  renderResults();
+}
+
+document.getElementById("gx").addEventListener("input", (event) => {
+  state.gun.x = num(event.target.value); saveState(); renderResults();
+});
+document.getElementById("gy").addEventListener("input", (event) => {
+  state.gun.y = num(event.target.value); saveState(); renderResults();
+});
+document.getElementById("gz").addEventListener("input", (event) => {
+  state.gun.z = num(event.target.value); saveState(); renderResults();
+});
+document.getElementById("gp").addEventListener("input", (event) => {
+  state.gun.pitch = num(event.target.value); saveState(); renderResults();
+});
+
+document.getElementById("add-target").addEventListener("click", () => {
+  const last = state.targets[state.targets.length - 1] || { x: state.gun.x + 1000, y: state.gun.y, z: state.gun.z };
+  state.targets.push({
+    id: state.nextId++,
+    name: "Цель " + (state.targets.length + 1),
+    x: last.x + 500,
+    y: last.y,
+    z: last.z
+  });
+  saveState();
+  render();
+});
+
+document.getElementById("sample").addEventListener("click", () => {
+  state.gun = { x: 15000, y: 15000, z: 30, pitch: hullPitch() };
+  state.targets = [
+    { id: state.nextId++, name: "Ближняя", x: 16500, y: 15800, z: 25 },
+    { id: state.nextId++, name: "Высота", x: 18200, y: 14100, z: 140 },
+    { id: state.nextId++, name: "Дальняя", x: 21000, y: 17600, z: 40 }
+  ];
+  state.selectedKey = "";
+  saveState();
+  render();
+});
+
+document.getElementById("filters").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  if (button.dataset.arc) state.arc = button.dataset.arc;
+  if (button.dataset.reach) state.reachableOnly = !state.reachableOnly;
+  saveState();
+  renderFilters();
+  renderResults();
+});
+
+render();
+</script>
+</body>
+</html>
